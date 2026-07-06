@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1" name="viewport"/>
+<title>Concurrency Patterns — Aula estilo CS50</title>
+<style>
+  :root{--bg:#050507;--fg:#f4f1ea;--muted:#9da3ad;--accent:#f7c948;--red:#ff5a5f;--blue:#54a0ff;--green:#2ecc71;--line:#2b2d36;--panel:#101116;--code:#0d1117;--soft:#191b22;}
+  *{box-sizing:border-box} body{margin:0;background:var(--bg);color:var(--fg);font-family:Inter, ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;overflow:hidden;}
+  .deck{width:100vw;height:100vh;position:relative} .slide{display:none;width:100vw;height:100vh;padding:58px 76px 70px 76px;position:absolute;inset:0;background:radial-gradient(circle at 85% 12%,rgba(247,201,72,.12),transparent 22%),linear-gradient(180deg,#07070a,#050507 48%,#050507);}
+  .slide.active{display:flex;flex-direction:column} .slide.section{justify-content:center}.slide.title{justify-content:center;text-align:left;background:radial-gradient(circle at 75% 35%,rgba(247,201,72,.22),transparent 23%),linear-gradient(135deg,#07070a,#050507 64%)}
+  h1{font-size:78px;line-height:.95;margin:0 0 22px;font-weight:900;letter-spacing:-.055em} h2{font-size:54px;line-height:1.0;margin:0 0 24px;font-weight:870;letter-spacing:-.04em} h3{font-size:31px;line-height:1.1;margin:0 0 14px;color:var(--accent);font-weight:780}.eyebrow{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--accent);font-size:18px;letter-spacing:.1em;text-transform:uppercase;margin-bottom:18px}.subtitle{font-size:29px;line-height:1.22;color:#d6d4cf;max-width:1000px}.big{font-size:42px;line-height:1.15}.huge{font-size:100px;line-height:.9;font-weight:900;letter-spacing:-.065em}.muted{color:var(--muted)}.accent{color:var(--accent)}.red{color:var(--red)}.green{color:var(--green)}.blue{color:var(--blue)}
+  .cols{display:grid;grid-template-columns:1fr 1fr;gap:34px;align-items:start}.cols-3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:24px}.wide{max-width:1220px}.one{display:grid;grid-template-columns:1.2fr .8fr;gap:42px;align-items:center}.left-heavy{display:grid;grid-template-columns:.78fr 1.22fr;gap:42px;align-items:center}.stack{display:flex;flex-direction:column;gap:18px}.row{display:flex;gap:18px;align-items:center}.center{display:flex;align-items:center;justify-content:center;text-align:center}.callout{border-left:7px solid var(--accent);padding:14px 0 14px 24px;font-size:30px;line-height:1.15;background:linear-gradient(90deg,rgba(247,201,72,.10),transparent)}
+  ul{margin:8px 0 0 0;padding-left:30px;font-size:24px;line-height:1.25} li{margin:10px 0} .small li{font-size:20px}.tiny{font-size:16px}.body{font-size:25px;line-height:1.3}.body p{margin:0 0 16px}.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}.code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:var(--code);border:1px solid #30363d;border-radius:12px;padding:18px 20px;font-size:18px;line-height:1.27;color:#d9e4ee;white-space:pre;overflow:auto;max-height:430px;box-shadow:0 18px 60px rgba(0,0,0,.28)}.code.smallcode{font-size:16px;max-height:360px}.label{display:inline-block;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:15px;color:#050507;background:var(--accent);padding:6px 10px;border-radius:99px;font-weight:800;margin-bottom:10px}.pill{border:1px solid #373a45;border-radius:999px;padding:9px 14px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:#0e1016;font-size:16px;color:#dce1e8}.panel{background:rgba(16,17,22,.88);border:1px solid #292c35;border-radius:20px;padding:22px;box-shadow:0 30px 80px rgba(0,0,0,.24)}.panel h3{font-size:24px;margin-bottom:10px}.panel .body{font-size:20px}.splitline{height:1px;background:#2b2d36;margin:18px 0}
+  .diagram{min-height:220px;border:1px solid #30333c;border-radius:22px;background:linear-gradient(180deg,#101117,#090a0e);padding:20px;position:relative;overflow:visible;display:flex;flex-direction:column;gap:12px}.diagram .caption{position:static;margin-top:auto;padding-top:10px;border-top:1px solid rgba(157,163,173,.22);color:var(--muted);font-size:13px;line-height:1.2;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}.stage{background:#141720;border:1px solid #3a3e49;border-radius:15px;padding:16px 18px;text-align:center;font-weight:800;min-height:72px;display:flex;flex-direction:column;gap:6px;align-items:center;justify-content:center;line-height:1.15}.arrow{height:4px;background:var(--accent);position:relative}.arrow:after{content:"";position:absolute;right:-2px;top:-6px;border-left:14px solid var(--accent);border-top:8px solid transparent;border-bottom:8px solid transparent}.cachegrid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}.cachegrid div{background:#111722;border:1px solid #364054;border-radius:12px;padding:16px;text-align:center}.timeline{display:grid;grid-template-columns:repeat(8,1fr);gap:8px;align-items:end}.titem{border-top:5px solid var(--accent);background:#101116;border-radius:12px 12px 0 0;padding:12px 10px;min-height:120px}.titem b{display:block;color:var(--accent);font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;margin-bottom:8px}.matrix{border-collapse:collapse;width:100%;font-size:18px}.matrix th,.matrix td{border-bottom:1px solid #2b2d36;padding:11px 10px;text-align:left;vertical-align:top}.matrix th{color:var(--accent);font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}.matrix td:first-child{font-weight:800}.foot{position:absolute;left:76px;right:76px;bottom:25px;display:flex;align-items:center;justify-content:space-between;color:#6f7782;font-size:13px}.progress{position:absolute;left:0;bottom:0;height:4px;background:var(--accent);width:0;transition:width .2s}.nav{position:fixed;right:24px;bottom:18px;z-index:20;color:#8b929c;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px}.help{position:fixed;left:24px;bottom:18px;z-index:20;color:#747b86;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px}.notes{display:none}.show-notes .slide.active{padding-right:42vw}.show-notes .slide.active .notes{display:block;position:absolute;right:28px;top:28px;bottom:28px;width:38vw;overflow:auto;background:#f6f4ef;color:#141414;border-radius:18px;padding:24px 26px;font-size:16px;line-height:1.42;box-shadow:0 30px 80px rgba(0,0,0,.42)}.notes h4{font-size:20px;margin:0 0 12px;color:#111}.notes p{margin:0 0 12px}.notes ul{font-size:15px;line-height:1.35;padding-left:22px;color:#111}.notes li{margin:6px 0}.notes .tempo{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-weight:800;color:#725a00}.source{font-size:13px;color:#767d88;margin-top:12px}.source a{color:#9cbcff;text-decoration:none}.ref a{color:#d6e3ff;text-decoration:none}.kbd{border:1px solid #4a4d57;padding:2px 6px;border-radius:5px;background:#12141a;color:#cdd2d8}
+  .core{width:120px;height:86px;border:2px solid var(--accent);border-radius:14px;display:flex;align-items:center;justify-content:center;font-weight:900;background:#111}.queue{height:32px;border:1px solid #586072;background:#151923;border-radius:8px;margin:7px 0}.thread{height:18px;border-radius:99px;background:var(--accent);margin:7px 0}.thread.bluebg{background:var(--blue)}.thread.greenbg{background:var(--green)}.thread.redbg{background:var(--red)}.mesh{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}.mesh>div{background:#111722;border:1px solid #333d52;border-radius:16px;padding:18px;text-align:center;min-height:90px}.obs{display:grid;grid-template-columns:1fr 1fr 1fr;gap:18px;align-items:center}.node{background:#121620;border:1px solid #3b4150;border-radius:18px;padding:20px;text-align:center;font-weight:800}.ring{width:220px;height:220px;border-radius:50%;border:16px solid #1a1e28;border-top-color:var(--accent);border-right-color:var(--blue);display:flex;align-items:center;justify-content:center;margin:auto;font-size:24px;font-weight:900}.comparison{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}.comparison .panel{min-height:250px}.tag{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;color:#050507;background:#d6d4cf;border-radius:999px;padding:4px 8px;margin-right:5px;display:inline-block;margin-bottom:6px}.warn{color:#ffd5d5}.ok{color:#d2ffd2}
+  .diagram .stack{gap:7px}.diagram .stage{min-height:48px;padding:9px 12px}.diagram .panel{padding:16px}.diagram .panel .panel{padding:12px}
+  .tiny.muted{display:block;margin-top:5px;line-height:1.2}
+  .pipeline-hazards li{margin:5px 0}
+  .pipeline-hazards .diagram li{font-size:15px!important;line-height:1.1;margin:3px 0}
+  .pipeline-hazards .diagram .queue{height:24px;margin:4px 0}
+  .pipeline-hazards .diagram .panel{font-size:16px}
+
+  @media print{body{overflow:visible}.deck{height:auto}.slide{display:block;position:relative;page-break-after:always;height:auto;min-height:100vh}.nav,.help,.progress{display:none}.notes{display:block !important;background:#f6f4ef;color:#111;border-radius:12px;padding:18px;margin-top:24px}.notes ul{font-size:14px;color:#111}.slide{padding:40px}.foot{position:static;margin-top:24px}.code{max-height:none;white-space:pre-wrap}}
+</style>
+</head>
+<body>
+<div class="deck" id="deck">
+<section class="slide title active">
+<div class="eyebrow">Concurrency Patterns • 1 hora</div>
+<h1>Concorrência em camadas</h1>
+<div class="subtitle">Como CPU, sistema operacional e linguagens moldaram a forma como escrevemos código concorrente.</div>
+<div class="row" style="margin-top:38px"><span class="pill">C</span><span class="pill">Java</span><span class="pill">Node.js</span><span class="pill">Go</span><span class="pill">Observer</span><span class="pill">Reactive</span></div>
+<div class="notes"><h4>Corolário técnico</h4><p><b>Tese central:</b> concorrência não nasceu como uma feature elegante de linguagem. Ela é resposta a limites físicos, econômicos e operacionais: CPU mais rápida que memória, I/O bloqueante, múltiplos usuários, multicore e sistemas distribuídos.</p><p><b>Dúvida comum:</b> concorrência como escolha de linguagem: não apenas. A linguagem só expõe uma abstração sobre decisões de hardware, kernel e runtime.</p><p><b>Mapa mental:</b> CPU executa instruções; SO agenda unidades executáveis; runtime oferece APIs; patterns organizam dependência, estado e fluxo.</p></div>
+<div class="foot"><span>Inspirado no formato de aula CS50: narrativa forte, poucos elementos e código ao vivo.</span><span>Use ← → / Espaço • N = notas</span></div>
+</section>
+<section class="slide">
+<div class="eyebrow">Mapa da aula</div><h2>Sumário</h2>
+<div class="cols">
+<div class="stack">
+<div class="callout">1. Hardware: por que “ao mesmo tempo” é uma ilusão cara.</div>
+<div class="callout">2. SO: como o kernel transforma espera em escalonamento.</div>
+<div class="callout">3. Modelos: concorrência, paralelismo, Observer e reatividade.</div>
+</div>
+<div class="stack">
+<div class="callout">4. Linguagens: C, Java, Node.js e Go.</div>
+<div class="callout">5. Trade-offs: locks, filas, backpressure, scheduler e debug.</div>
+<div class="callout">6. Critério prático: qual padrão escolher.</div>
+</div>
+</div>
+<div class="notes"><h4>Corolário técnico</h4><p><b>Como ler a aula:</b> hardware impõe restrições; SO abstrai recursos; linguagem escolhe um modelo mental; aplicação paga os trade-offs.</p><p><b>Subtópicos:</b> hardware inclui pipeline, cache, núcleos e memória; SO inclui processos, threads, scheduler, syscalls e sincronização; modelos incluem concorrência/paralelismo, Observer, Reactive Streams e backpressure; linguagens incluem evolução, motivação, problemas resolvidos e problemas criados.</p></div>
+<div class="foot"><span>Objetivo: criar um modelo mental único, não decorar APIs.</span><span></span></div>
+</section>
+<section class="slide section">
+<div class="eyebrow">Parte 1</div><div class="huge">CPU</div><div class="subtitle">O processador não executa “programas”. Ele executa instruções, especula, reordena, espera memória e sincroniza caches.</div>
+<div class="notes"><h4>Corolário técnico</h4><p><b>Encadeamento:</b> antes de discutir threads, é preciso entender o recurso físico que uma thread consome: ciclos de CPU, registradores, cache e acesso à memória.</p><p><b>Ideia-base:</b> uma thread é uma sequência lógica de execução; o core transforma essa sequência em instruções de máquina executadas em estágios.</p></div>
+<div class="foot"><span>Camada física da concorrência.</span><span></span></div>
+</section>
+<section class="slide">
+<div class="eyebrow">Modelo mental</div><h2>Um core executa instruções, não “programas”</h2>
+<div class="one">
+<div class="stack body">
+<p><b>Programa</b> é código + dados + fluxo de controle. Quando roda, vira um <b>processo</b> com memória e uma ou mais <b>threads</b>.</p>
+<p><b>Thread</b> é uma sequência lógica de instruções. O core quebra essa sequência em microetapas internas.</p>
+<p><b>Pipeline</b> sobrepõe etapas de instruções diferentes: enquanto uma executa, outra pode estar sendo decodificada.</p>
+<div class="callout">Antes de criar várias threads, a CPU já sobrepõe trabalho dentro de uma thread sequencial.</div>
+</div>
+<div class="diagram">
+<div class="stack">
+<div class="stage">FETCH<br/><span class="tiny muted">buscar instrução</span></div><div class="arrow"></div>
+<div class="stage">DECODE<br/><span class="tiny muted">entender operação</span></div><div class="arrow"></div>
+<div class="stage">EXECUTE<br/><span class="tiny muted">calcular</span></div><div class="arrow"></div>
+<div class="stage">MEMORY<br/><span class="tiny muted">ler/escrever dado</span></div><div class="arrow"></div>
+<div class="stage">WRITEBACK<br/><span class="tiny muted">gravar resultado</span></div>
+</div>
+<div class="caption">Pipeline simplificado de uma instrução</div>
+</div>
+</div>
+<div class="notes"><h4>Corolário técnico</h4>
+<p><b>Programa:</b> arquivo executável ou conjunto de bytecodes/instruções com regras de fluxo. Ao ser executado, o SO cria um processo com espaço de endereçamento, recursos e ao menos uma thread.</p>
+<p><b>Fetch:</b> busca a próxima instrução na memória/cache de instruções. O contador de programa aponta o endereço provável.</p>
+<p><b>Decode:</b> interpreta a instrução: operação, registradores envolvidos e unidades internas necessárias.</p>
+<p><b>Execute:</b> realiza a operação na ALU/FPU/unidade vetorial ou calcula o endereço de acesso à memória.</p>
+<p><b>Memory:</b> acessa cache/RAM quando a instrução depende de dados fora dos registradores.</p>
+<p><b>Writeback:</b> grava o resultado em registrador ou confirma o efeito arquitetural da instrução.</p>
+<p><b>Dúvida comum:</b> pipeline não reduz necessariamente a latência de uma instrução isolada; ele aumenta a vazão mantendo várias instruções em voo.</p>
+<p class="source">Referência: Intel SDM descreve arquitetura, instruções e ambiente de programação da Intel 64/IA-32. https://www.intel.com/content/www/us/en/developer/articles/technical/intel-sdm.html</p></div>
+<div class="foot"><span>Conexão: depois de ver o fluxo ideal, o próximo slide mostra por que ele trava.</span><span></span></div>
+</section>
+<section class="slide">
+<div class="eyebrow">Memória</div><h2>Memória não é um lugar: é uma hierarquia</h2>
+<div class="cols">
+<div class="diagram">
+<div class="stack">
+<div class="stage">Registradores<br/><span class="tiny muted">muito rápido, pouquíssimo espaço</span></div><div class="arrow"></div>
+<div class="stage">L1 / L2 cache<br/><span class="tiny muted">perto do core</span></div><div class="arrow"></div>
+<div class="stage">L3 cache<br/><span class="tiny muted">compartilhado entre cores</span></div><div class="arrow"></div>
+<div class="stage">RAM<br/><span class="tiny muted">maior, muito mais lenta</span></div>
+</div>
+<div class="caption">Quanto mais longe do core, maior a latência</div>
+</div>
+<div class="diagram">
+<div class="panel" style="text-align:center"><b>Cache line</b><br/><span class="body">bloco físico movido entre memória e cache</span><br/><span class="muted">ex.: 64 bytes em muitas arquiteturas</span></div>
+<div class="row" style="justify-content:space-around;margin-top:18px">
+<div class="panel" style="width:250px"><b>Thread A</b><br/><span class="accent">contadorA++</span></div>
+<div class="panel" style="width:250px"><b>Thread B</b><br/><span class="blue">contadorB++</span></div>
+</div>
+<div class="panel" style="margin-top:18px;text-align:center;border-color:#735e18"><b>Mesma cache line</b><br/><span class="accent">contadorA</span> | <span class="blue">contadorB</span></div>
+<div class="caption">False sharing é um sintoma concreto da hierarquia de memória</div>
+</div>
+</div>
+<div class="notes"><h4>Corolário técnico</h4>
+<p><b>Por que falar de false sharing aqui:</b> memória concorrente não é apenas “ler e escrever variável”. O hardware move blocos chamados cache lines. False sharing mostra o custo real desse detalhe físico.</p>
+<p><b>Cache line:</b> menor unidade prática de transferência/coerência do cache. Duas variáveis diferentes podem cair na mesma linha; uma escrita em uma invalida a cópia da linha inteira em outro core.</p>
+<p><b>False sharing:</b> threads não compartilham a mesma variável lógica, mas compartilham a mesma cache line. O resultado é tráfego de coerência e queda de throughput.</p>
+<p><b>Soluções:</b> padding/alinhamento, sharding de contadores, estruturas por thread/core, batching e redução de escrita em estado compartilhado quente.</p>
+</div>
+<div class="foot"><span>Conexão: cache line explica a disputa; MESI explica o contrato entre caches.</span><span></span></div>
+</section>
+<section class="slide">
+<div class="eyebrow">Coerência</div><h2>MESI: contrato entre caches</h2>
+<div class="cols" style="gap:24px">
+<div class="diagram" style="min-height:0;padding:14px;gap:8px">
+<div class="row" style="justify-content:space-around">
+<div class="panel" style="width:170px;text-align:center;padding:12px"><b>Core 0</b><br/><span class="accent">M</span><br/><span class="tiny">Modified</span></div>
+<div class="arrow" style="width:120px"></div>
+<div class="panel" style="width:170px;text-align:center;padding:12px"><b>Core 1</b><br/><span class="red">I</span><br/><span class="tiny">Invalid</span></div>
+</div>
+<div style="height:8px"></div>
+<div class="row" style="justify-content:space-around">
+<div class="panel" style="width:170px;text-align:center;padding:12px"><b>Core 2</b><br/><span class="red">I</span><br/><span class="tiny">Invalid</span></div>
+<div class="panel" style="width:230px;text-align:center;padding:12px"><b>cache line</b><br/>contador global<br/><span class="tiny muted">unidade de coerência</span></div>
+<div class="panel" style="width:170px;text-align:center;padding:12px"><b>Core 3</b><br/><span class="red">I</span><br/><span class="tiny">Invalid</span></div>
+</div>
+<div class="caption" style="margin-top:6px;padding-top:8px">Escrita em um core invalida cópias da mesma cache line em outros cores</div>
+</div>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;align-self:start">
+<div class="panel" style="padding:14px"><h3 style="font-size:20px">M — Modified</h3><p class="body" style="font-size:17px;line-height:1.18">Linha alterada e exclusiva neste cache.</p></div>
+<div class="panel" style="padding:14px"><h3 style="font-size:20px">E — Exclusive</h3><p class="body" style="font-size:17px;line-height:1.18">Linha limpa presente só neste cache.</p></div>
+<div class="panel" style="padding:14px"><h3 style="font-size:20px">S — Shared</h3><p class="body" style="font-size:17px;line-height:1.18">Vários caches podem ler a mesma linha limpa.</p></div>
+<div class="panel" style="padding:14px"><h3 style="font-size:20px">I — Invalid</h3><p class="body" style="font-size:17px;line-height:1.18">Cópia local inválida; precisa buscar de novo.</p></div>
+</div>
+</div>
+<div class="notes"><h4>Corolário técnico</h4>
+<p><b>MESI:</b> protocolo de coerência usado como modelo clássico para manter caches consistentes quando vários cores observam o mesmo endereço de memória.</p>
+<p><b>Cache line:</b> a coerência acontece por linha, não por variável individual. Por isso uma variável pequena pode causar invalidação de dados vizinhos.</p>
+<p><b>Custo oculto:</b> compartilhar memória mutável entre cores não é grátis. Um contador global incrementado por muitas threads pode virar tempestade de invalidações.</p>
+<p><b>Dúvida comum:</b> MESI preserva coerência de cache, mas não resolve sozinho atomicidade de operações compostas nem define todas as garantias de ordem entre threads. Isso é papel de atomics, locks e modelos de memória da linguagem.</p>
+</div>
+<div class="foot"><span>Conexão: coerência de hardware não basta; a linguagem precisa definir visibilidade.</span><span></span></div>
+</section>
+<section class="slide section">
+<div class="eyebrow">Parte 2</div><div class="huge">Sistema Operacional</div><div class="subtitle">O kernel transforma poucos cores em milhares de fluxos de execução aparentes.</div>
+<div class="notes"><h4>Corolário técnico</h4><p><b>Mudança de camada:</b> o hardware oferece cores, caches e interrupções. O sistema operacional cria a abstração operacional: processos, threads, arquivos, sockets, timers, memória virtual e bloqueio.</p><p><b>Dúvida comum:</b> a CPU não “sabe” sobre requisições HTTP ou jobs de aplicação; ela executa instruções. Quem traduz trabalho de aplicação em unidades agendáveis é o SO em conjunto com o runtime.</p></div>
+<div class="foot"><span>Camada de arbitragem.</span><span></span></div>
+</section>
+<section class="slide">
+<div class="eyebrow">Processo vs thread</div><h2>Processo contém threads; threads executam código</h2>
+<div class="cols">
+<div class="panel"><h3>Processo</h3><ul><li>É o contêiner de isolamento</li><li>Tem espaço de memória próprio</li><li>Tem heap, arquivos, permissões e recursos</li><li>Pode conter uma ou várias threads</li></ul></div>
+<div class="panel"><h3>Thread</h3><ul><li>É a unidade de execução dentro do processo</li><li>Compartilha heap/globais do processo</li><li>Tem stack e registradores próprios</li><li>É o que normalmente o scheduler coloca no core</li></ul></div>
+</div>
+<div class="diagram" style="margin-top:6px;min-height:180px">
+<div class="row" style="justify-content:space-around;align-items:stretch"><div class="panel" style="width:48%"><b>Processo A</b><div class="panel" style="margin-top:12px;text-align:center">Heap / globais compartilhados</div><div class="row"><div class="thread" style="width:45%"></div><span>Thread 1 stack</span></div><div class="row"><div class="thread bluebg" style="width:45%"></div><span>Thread 2 stack</span></div></div><div class="panel" style="width:38%"><b>Processo B</b><div class="panel" style="margin-top:12px;text-align:center">Outro espaço de endereços</div><div class="thread greenbg"></div></div></div>
+<div class="caption">Threads do mesmo processo compartilham memória; processos diferentes exigem IPC para compartilhar dados</div>
+</div>
+<div class="notes"><h4>Corolário técnico</h4><p><b>Relação correta:</b> processo é unidade de isolamento; thread é unidade de execução. Um processo com uma thread executa uma linha de controle; um processo multithread executa várias linhas de controle no mesmo espaço de memória.</p><p><b>Dúvida comum:</b> unidade que ocupa o core: em termos práticos, quem ocupa o core é uma thread/tarefa executável. O processo fornece o contexto de memória e recursos.</p><p><b>Trade-off:</b> processo protege melhor e comunica com mais custo; thread compartilha com menor custo e aumenta risco de race condition.</p><p class="source">Referência: pthreads em Linux: threads compartilham memória global/heap e têm stack própria. https://www.man7.org/linux/man-pages/man7/pthreads.7.html</p></div>
+<div class="foot"><span>Processo protege. Thread executa. Compartilhar exige coordenação.</span><span></span></div>
+</section>
+<section class="slide">
+<div class="eyebrow">Scheduler</div><h2>CFS: Completely Fair Scheduler</h2>
+<div class="one">
+<div class="body"><p>O scheduler mantém tarefas <b>runnable</b>, escolhe a próxima, preempta a atual e contabiliza tempo.</p><p>No Linux, <b>CFS</b> significa <b>Completely Fair Scheduler</b>.</p><p>Ele tenta aproximar uma CPU multitarefa ideal: cada tarefa recebe uma fração justa do processador.</p><p>A métrica central é o <b>virtual runtime</b>.</p></div>
+<div class="diagram">
+<div class="stack"><div class="queue" style="width:85%"></div><div class="queue" style="width:60%;background:#1c2738"></div><div class="queue" style="width:95%;background:#312a13"></div><div class="queue" style="width:50%;background:#172c22"></div></div>
+<div class="center" style="margin-top:24px"><span class="pill">menor vruntime → próximo</span></div><div class="caption">Runqueue conceitual</div>
+</div>
+</div>
+<div class="notes"><h4>Corolário técnico</h4><p><b>CFS:</b> scheduler padrão clássico do Linux por muitos anos, baseado na ideia de justiça proporcional. Ele não “executa um processo inteiro”; ele escolhe uma tarefa executável, que na prática corresponde a uma thread do kernel.</p><p><b>Runnable:</b> tarefa pronta para executar, mas aguardando CPU. <b>Blocked:</b> tarefa esperando I/O, lock, timer ou evento; o scheduler não a escolhe até ela voltar a ficar pronta.</p><p><b>Problema resolvido:</b> múltiplas tarefas em poucos cores. <b>Problema criado:</b> context switch, perda de localidade de cache, latência e fairness nem sempre alinhado com throughput.</p><p class="source">Referência: Linux Kernel CFS scheduler. https://docs.kernel.org/scheduler/sched-design-CFS.html</p></div>
+<div class="foot"><span>Concorrência no SO é alternância controlada.</span><span></span></div>
+</section><section class="slide">
+<div class="eyebrow">Kernel na prática</div><h2>O SO divide o trabalho em threads executáveis</h2>
+<div class="cols">
+<div class="diagram">
+<div class="row" style="justify-content:space-around;align-items:flex-start"><div class="panel" style="width:240px"><b>Processo A</b><div class="thread"></div><div class="thread bluebg"></div><span class="muted">2 threads</span></div><div class="panel" style="width:240px"><b>Processo B</b><div class="thread greenbg"></div><span class="muted">1 thread</span></div></div>
+<div class="arrow" style="width:70%;margin:26px auto"></div>
+<div class="center"><span class="pill">Runqueue: threads/tarefas prontas</span></div>
+<div class="arrow" style="width:70%;margin:26px auto"></div>
+<div class="row" style="justify-content:center;gap:42px"><div class="core">Core 0</div><div class="core">Core 1</div></div>
+<div class="caption">O scheduler escolhe tarefas prontas para ocupar cores disponíveis</div>
+</div>
+<div class="body stack"><p><b>Processo</b> agrupa memória e recursos.</p><p><b>Thread/tarefa</b> é o que entra na fila de execução.</p><p><b>Core</b> executa uma thread por vez; com vários cores, várias threads podem rodar simultaneamente.</p><div class="callout">Um processo com 4 threads pode ocupar até 4 cores ao mesmo tempo, se houver trabalho pronto.</div></div>
+</div>
+<div class="notes"><h4>Corolário técnico</h4><p><b>Dúvida comum:</b> unidade agendada pelo scheduler: no modelo moderno, ele agenda entidades executáveis. Em Linux, a abstração interna é uma task; uma thread é uma task que compartilha recursos com outras tasks do mesmo processo.</p><p><b>Exemplo:</b> um servidor Java é um processo. Dentro dele há várias threads: request threads, GC threads, async workers. O SO não escolhe “o Java” como bloco único; escolhe threads prontas daquele processo e de outros processos.</p><p><b>Bloqueio:</b> se uma thread chama I/O bloqueante e dorme, ela sai da runqueue; outra thread pode usar o core. Isso é a ponte entre I/O, scheduler e concorrência.</p></div>
+<div class="foot"><span>O processo dá contexto; a thread disputa CPU.</span><span></span></div>
+</section>
+<section class="slide">
+<div class="eyebrow">Context switch</div><h2>Trocar de thread custa mais que tempo</h2>
+<div class="cols">
+<div class="body"><p>Um context switch salva/restaura registradores, troca estado de execução e pode mexer em TLB/cache.</p><p>O custo visível é CPU; o custo invisível é perder localidade.</p><div class="callout">Mais threads ≠ mais throughput.</div></div>
+<div class="diagram"><div class="row" style="justify-content:center;margin-top:30px"><div class="core">Core</div><div style="width:80px"><div class="arrow"></div></div><div class="panel"><b>Thread A</b><br/><span class="muted">cache quente</span></div></div><div class="row" style="justify-content:center;margin-top:34px"><div class="core">Core</div><div style="width:80px"><div class="arrow"></div></div><div class="panel"><b>Thread B</b><br/><span class="muted">cache frio</span></div></div><div class="caption">Trocar demais pode “triturar” cache</div></div>
+</div>
+<div class="notes"><h4>Corolário técnico</h4><p><b>Context switch:</b> troca de execução entre threads/processos. É necessário para responsividade e justiça, mas desloca estado: registradores, pilha, TLB/cache e estruturas do kernel.</p><p><b>Consequência arquitetural:</b> thread pools, event loops, work stealing, goroutines e virtual threads reorganizam ou reduzem o custo de ter muitas unidades lógicas de trabalho.</p></div>
+<div class="foot"><span>O scheduler resolve justiça; você ainda precisa desenhar vazão.</span><span></span></div>
+</section>
+<section class="slide">
+<div class="eyebrow">I/O</div><h2>Bloquear é entregar o core</h2>
+<div class="one">
+<div class="body"><p>Quando uma thread chama I/O bloqueante, ela não “fica pensando”. Ela dorme esperando evento externo.</p><p>O kernel pode acordá-la quando socket, disco, timer ou sinal estiver pronto.</p><p>Modelos assíncronos existem para evitar uma thread parada por operação lenta.</p></div>
+<div class="diagram"><div class="stack"><div class="stage">read(socket)</div><div class="arrow"></div><div class="stage" style="border-color:#693b3e">BLOCKED</div><div class="arrow"></div><div class="stage">wake up</div><div class="arrow"></div><div class="stage">runnable</div></div><div class="caption">Bloqueio libera CPU, mas prende uma thread</div></div>
+</div>
+<div class="notes"><h4>Corolário técnico</h4><p><b>I/O bloqueante:</b> a thread fica parada aguardando evento externo, como socket, disco, timer ou sinal. A CPU pode executar outra thread enquanto isso, mas a thread bloqueada continua consumindo recursos como stack e metadados.</p><p><b>Thread-per-request:</b> resolve simplicidade de programação, mas pode criar milhares de threads paradas em I/O. Soluções posteriores reorganizam essa espera: I/O multiplexado, event loop, async/await, virtual threads e goroutines.</p></div>
+<div class="foot"><span>Concorrência de I/O é principalmente gerenciamento de espera.</span><span></span></div>
+</section>
+<section class="slide">
+<div class="eyebrow">Sistema Operacional</div><h2>Escalonadores do SO: quem ganha CPU agora</h2>
+<div class="cols">
+<div class="panel">
+<h3>Unidade agendada</h3>
+<p class="body">O scheduler escolhe <b>threads executáveis</b>. Um processo é o contêiner de memória, recursos e uma ou mais threads.</p>
+<div class="callout" style="margin-top:22px;font-size:24px">O processo não “roda” sozinho: threads daquele processo rodam nos cores.</div>
+</div>
+<div class="panel">
+<h3>Fluxo mental</h3>
+<div class="pipeline" style="grid-template-columns:1fr .7fr 1fr;margin-top:16px">
+<div class="stage">Run queue<br/><span class="tiny muted">threads prontas</span></div>
+<div class="arrow">→</div>
+<div class="stage">Scheduler<br/><span class="tiny muted">decide a próxima</span></div>
+</div>
+<div class="pipeline" style="grid-template-columns:1fr 1fr;margin-top:18px">
+<div class="stage">Core 0<br/><span class="tiny muted">thread A</span></div>
+<div class="stage">Core 1<br/><span class="tiny muted">thread B</span></div>
+</div>
+<div class="caption">Bloqueou em I/O → sai da CPU. Acordou → volta para uma fila de execução.</div>
+</div>
+</div>
+<div class="notes"><h4>Corolário técnico</h4><p><b>Scheduler:</b> componente do kernel que decide qual unidade executável usa um core em determinado momento.</p><p><b>Thread/tarefa executável:</b> entidade que possui estado de execução, registradores, stack e prioridade. Em Linux, threads e processos são representados internamente por tarefas.</p><p><b>Processo:</b> agrupamento de recursos: espaço de endereçamento, descritores de arquivo, permissões e uma ou mais threads.</p><p><b>Critérios típicos:</b> prioridade, tempo justo de CPU, afinidade com core, estado da thread, preempção, bloqueio por I/O e políticas específicas como real-time.</p><p><b>CFS:</b> Completely Fair Scheduler, escalonador padrão do Linux para tarefas normais. Ele tenta distribuir CPU de forma proporcional ao peso/prioridade das tarefas executáveis.</p></div>
+<div class="foot"><span>O SO não executa abstrações; ele agenda unidades executáveis.</span><span></span></div>
+</section>
+<section class="slide section">
+<div class="eyebrow">Parte 3</div><div class="huge">Conceitos</div><div class="subtitle">Concorrência é estrutura. Paralelismo é execução. Padrões são formas de sobreviver ao compartilhamento.</div>
+<div class="notes"><h4>Corolário técnico</h4><p><b>Vocabulário necessário:</b> concorrência, paralelismo, assíncrono e reativo não são sinônimos. A confusão entre esses termos costuma gerar escolhas ruins: event loop para CPU pesado, thread pool gigante para I/O lento ou fila sem limite para absorver pico.</p></div>
+<div class="foot"><span>Vocabulário para decidir arquitetura.</span><span></span></div>
+</section>
+<section class="slide">
+<div class="eyebrow">Definição central</div><h2>Concorrência ≠ Paralelismo</h2>
+<div class="cols">
+<div class="panel"><h3>Concorrência</h3><div class="big">Compor várias tarefas em progresso.</div><div class="splitline"></div><p class="body muted">Estrutura, alternância, espera, cancelamento, filas.</p></div>
+<div class="panel"><h3>Paralelismo</h3><div class="big">Executar várias tarefas ao mesmo tempo.</div><div class="splitline"></div><p class="body muted">Múltiplos cores, throughput, CPU-bound.</p></div>
+</div>
+<div class="callout" style="margin-top:34px">Concorrência é sobre composição; paralelismo é sobre execução simultânea.</div>
+<div class="notes"><h4>Corolário técnico</h4><p><b>Concorrência sem paralelismo:</b> um único core alterna entre tarefas. Exemplo: Node.js pode lidar com milhares de sockets concorrentes em uma thread de JS, porque muito trabalho está esperando I/O.</p><p><b>Paralelismo real:</b> múltiplos cores executam trabalho ao mesmo tempo. Java com pool pode rodar tarefas CPU-bound em paralelo. Go pode executar goroutines em paralelo conforme <code>GOMAXPROCS</code> e quantidade de cores.</p><p><b>Coordenação neste contexto:</b> definir como tarefas compartilham recursos, comunicam resultado, respeitam ordem, propagam erro/cancelamento e não ultrapassam limites do sistema. A frase antiga foi substituída porque “coordenação” sem definição ficava ambígua.</p></div>
+<div class="foot"><span>Concorrência é design; paralelismo é capacidade física.</span><span></span></div>
+</section>
+<section class="slide">
+<div class="eyebrow">Tipos de problema</div><h2>CPU-bound, I/O-bound e coordenação</h2>
+<table class="matrix">
+<tr><th>Tipo</th><th>Sintoma</th><th>Boa solução</th><th>Erro comum</th></tr>
+<tr><td>CPU-bound</td><td>Core alto, pouca espera</td><td>Paralelismo real, particionamento, SIMD, fork/join</td><td>Async sem worker</td></tr>
+<tr><td>I/O-bound</td><td>Threads esperando rede/disco</td><td>Event loop, async I/O, virtual threads, goroutines</td><td>Thread-per-request sem limite</td></tr>
+<tr><td>Estado compartilhado</td><td>Locks quentes, race, deadlock</td><td>Imutabilidade, mensagens, filas, sharding</td><td>Lock global</td></tr>
+<tr><td>Fluxo variável</td><td>Produtor mais rápido que consumidor</td><td>Backpressure, buffer limitado, shedding</td><td>Fila infinita</td></tr>
+</table>
+<div class="notes"><h4>Corolário técnico</h4><p><b>Critério de escolha:</b> CPU-bound demanda dividir computação e limitar paralelismo ao número de cores. I/O-bound demanda não desperdiçar thread parada. Estado compartilhado demanda reduzir disputa. Fluxo variável demanda controle de pressão.</p><p><b>Erro comum:</b> solução certa no problema errado. Event loop para CPU pesado trava; thread pool gigante para I/O pesado explode memória; fila sem limite vira bomba-relógio.</p></div>
+<div class="foot"><span>Diagnóstico vem antes de padrão.</span><span></span></div>
+</section>
+<section class="slide">
+<div class="eyebrow">Padrões de concorrência</div><h2>Modelos mentais de concorrência</h2>
+<div class="comparison">
+<div class="panel"><h3>Memória compartilhada</h3><p class="body">Threads + locks + atomics.</p><span class="tag">C</span><span class="tag">Java</span></div>
+<div class="panel"><h3>Mensagens</h3><p class="body">Filas, channels, actors.</p><span class="tag">Go</span></div>
+<div class="panel"><h3>Eventos</h3><p class="body">Callbacks, observer, event loop.</p><span class="tag">Node.js</span></div>
+<div class="panel"><h3>Fluxos</h3><p class="body">Streams, backpressure, operadores.</p><span class="tag">Rx</span></div>
+</div>
+<div class="notes"><h4>Corolário técnico</h4><p><b>Memória compartilhada:</b> poderoso e perigoso; exige locks, atomics ou imutabilidade.</p><p><b>Mensagens:</b> reduz compartilhamento direto, mas cria protocolo, fila, ordem e semântica de entrega.</p><p><b>Eventos:</b> desacoplam produtor e consumidor, mas podem ocultar fluxo e dificultar rastreabilidade.</p><p><b>Fluxos:</b> tornam sequência assíncrona explícita, com operadores e backpressure.</p></div>
+<div class="foot"><span>Não existe padrão grátis: cada um desloca a complexidade.</span><span></span></div>
+</section>
+<section class="slide">
+<div class="eyebrow">Pattern Observer</div><h2>Quando uma mudança precisa avisar o mundo</h2>
+<div class="obs">
+<div class="node">Subject<br/><span class="muted">estado</span></div><div class="center"><div class="arrow" style="width:100px"></div></div><div class="node">Observers<br/><span class="muted">reações</span></div>
+</div>
+<div class="cols" style="margin-top:32px">
+<div class="panel"><h3>Resolveu</h3><ul><li>Desacoplar quem muda de quem reage</li><li>Vários consumidores para um evento</li><li>Extensibilidade de comportamento</li></ul></div>
+<div class="panel"><h3>Criou</h3><ul><li>Ordem de execução implícita</li><li>Erro em observer afeta fluxo?</li><li>Vazamento por subscription não removida</li><li>Evento demais vira sistema opaco</li></ul></div>
+</div>
+<div class="notes"><h4>Corolário técnico</h4><p>Contexto histórico: interfaces gráficas, sistemas de eventos e domínio onde um objeto não deve conhecer todos que reagem a ele. O Subject mantém lista de observers e notifica quando muda.</p><p>Problema resolvido: acoplamento direto. Antes, o objeto chamava manualmente vários serviços. Com Observer, novos interessados entram sem alterar o produtor.</p><p>Problemas gerados: ordem implícita, cascata de eventos, exceções, ciclos, memory leak por listener esquecido, dificuldade de rastrear causa/efeito. Soluções: event bus com políticas, weak references, lifecycle de inscrição, logs/correlation id, filas assíncronas e backpressure quando volume cresce.</p></div>
+<div class="foot"><span>Observer é desacoplamento estrutural, não garantia de concorrência.</span><span></span></div>
+</section>
+<section class="slide">
+<div class="eyebrow">Programação reativa</div><h2>Observer vira fluxo quando eventos precisam de composição</h2>
+<div class="one">
+<div class="body"><p><b>Observer:</b> sujeito avisa observadores quando algo muda.</p><p><b>Reactive:</b> trata muitos eventos como um stream assíncrono componível.</p><p><b>Backpressure:</b> o consumidor sinaliza quanto consegue receber.</p><div class="callout">Observer notifica. Reactive compõe, transforma e regula o fluxo.</div></div>
+<div class="diagram"><div class="stack"><div class="stage">Subject / Publisher</div><div class="arrow"></div><div class="stage">stream de eventos</div><div class="arrow"></div><div class="stage">map • filter • merge • retry</div><div class="arrow"></div><div class="stage">Subscriber + demand(n)</div></div><div class="caption">Correlação: Observer é a semente; Reactive é o pipeline</div></div>
+</div>
+<div class="notes"><h4>Corolário técnico</h4><p><b>Relação com Observer:</b> programação reativa pode ser vista como uma generalização do Observer para sequências de eventos ao longo do tempo, com operadores de composição e controle de demanda.</p><p><b>Backpressure:</b> mecanismo para evitar que o produtor envie mais dados do que o consumidor consegue processar. Em Reactive Streams, aparece como demanda explícita: o subscriber solicita <code>n</code> itens.</p><p><b>Problema resolvido:</b> callbacks aninhados, composição de eventos e fluxos assíncronos complexos.</p><p><b>Problemas criados:</b> curva de aprendizado, stack traces difíceis, debug temporal, operadores demais e semântica de scheduler escondida.</p><p class="source">Referências: Reactive Manifesto e Reactive Streams. https://www.reactivemanifesto.org/ • https://reactive-streams.org/</p></div>
+<div class="foot"><span>Reactive é composição de fluxo; não é sinônimo automático de performance.</span><span></span></div>
+</section>
+<section class="slide">
+<div class="eyebrow">Backpressure</div><h2>A pergunta que salva sistemas</h2>
+<div class="center" style="flex:1"><div><div class="huge" style="font-size:76px">E se o consumidor for mais lento?</div><div class="subtitle" style="margin-top:22px">Buffer infinito só muda o nome do incidente: de latência para <b>OOM</b>.</div><div class="callout" style="margin-top:30px">OOM = Out Of Memory: o processo fica sem memória e cai ou é morto pelo SO.</div></div></div>
+<div class="notes"><h4>Corolário técnico</h4><p><b>Backpressure:</b> capacidade do consumidor ou do sistema de sinalizar “vá mais devagar” ao produtor.</p><p><b>OOM:</b> Out Of Memory. O processo aloca mais memória do que tem disponível. Em backend isso pode acontecer por filas internas ilimitadas, retries acumulados, buffers de stream, conexões penduradas ou fan-out sem limite.</p><p><b>Soluções típicas:</b> buffers limitados, <code>request(n)</code>, semáforo, bounded queue, rate limit, circuit breaker, shedding, retry com jitter e controle de concorrência por downstream.</p><p><b>Dúvida comum:</b> aumentar memória pode adiar o incidente, mas não corrige a causa se produção continua maior que consumo.</p></div>
+<div class="foot"><span>Backpressure é política de sobrevivência.</span><span></span></div>
+</section>
+<section class="slide section">
+<div class="eyebrow">Parte 4</div><div class="huge">Linguagens</div><div class="subtitle">Cada linguagem escolheu um pacto diferente com o SO, com o hardware e com o programador.</div>
+<div class="notes"><h4>Corolário técnico</h4><p><b>Comparação de linguagens:</b> a pergunta útil não é qual linguagem é “melhor”, mas qual complexidade cada modelo torna explícita e qual complexidade ele esconde no runtime, kernel ou biblioteca.</p></div>
+<div class="foot"><span>C • Java • Node.js • Go</span><span></span></div>
+</section>
+<section class="slide">
+<div class="eyebrow">C</div><h2>Controle máximo, proteção mínima</h2>
+<div class="cols">
+<div class="body"><p><b>Contexto:</b> C nasceu próximo ao Unix e ao hardware. Concorrência ficou principalmente nas bibliotecas e no SO.</p><p><b>Modelo dominante:</b> POSIX threads, mutexes, condition variables, atomics no C11.</p><p><b>Resolveu:</b> performance, interoperabilidade com kernel e controle fino.</p></div>
+<div class="panel"><h3>Complexidades</h3><ul><li>Data race pode ser comportamento indefinido</li><li>Gerência manual de memória</li><li>Deadlock e lifetime de thread</li><li>APIs diferentes por plataforma</li></ul></div>
+</div>
+<div class="notes"><h4>Corolário técnico</h4><p><b>C:</b> não protege automaticamente o desenvolvedor da máquina. Isso é virtude em kernel, drivers, runtimes e sistemas de baixa latência; é risco em sistemas grandes com muita mutabilidade compartilhada.</p><p><b>Evolução:</b> processos Unix, pthreads como padrão POSIX de threads, C11 com atomics e threads padronizadas. Pthreads continua relevante no ecossistema de baixo nível.</p><p><b>Trade-off:</b> controle direto e custo previsível em troca de disciplina rigorosa sobre memória, data races e deadlocks. Soluções posteriores incluem sanitizers, race detectors, abstrações de thread pool e linguagens com ownership mais restrito.</p><p class="source">Referência: man7 pthreads descreve POSIX threads e implementação NPTL no Linux. https://www.man7.org/linux/man-pages/man7/pthreads.7.html</p></div>
+<div class="foot"><span>C te entrega o volante — inclusive para bater.</span><span></span></div>
+</section>
+<section class="slide">
+<div class="eyebrow">C em código</div><h2>pthread: explícito e perigoso</h2>
+<div class="cols">
+<pre class="code smallcode">pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
+long counter = 0;
+
+void* work(void* arg) {
+  for (int i = 0; i &lt; 1000000; i++) {
+    pthread_mutex_lock(&amp;lock);
+    counter++;
+    pthread_mutex_unlock(&amp;lock);
+  }
+  return NULL;
+}</pre>
+<div class="body stack"><p>Sem lock: race condition.</p><p>Com lock: correção, mas possível contenção.</p><p>Solução melhor depende do caso:</p><ul><li>contador por thread + merge</li><li>atomic increment</li><li>reduzir compartilhamento</li><li>fila de mensagens</li></ul></div>
+</div>
+<div class="notes"><h4>Corolário técnico</h4><p><b>Tensão central:</b> o lock corrige a corrida, mas transforma o incremento em seção serial. Se muitas threads disputam o mesmo mutex, o paralelismo útil cai.</p><p><b>Padrão recorrente:</b> cache global, mapa compartilhado, métrica global ou pool compartilhado podem virar ponto central de escrita. A solução costuma ser reduzir compartilhamento: sharding, thread-local, batching ou ownership por fila.</p></div>
+<div class="foot"><span>Correto não significa escalável.</span><span></span></div>
+</section>
+<section class="slide">
+<div class="eyebrow">Java</div><h2>De monitores a virtual threads</h2>
+<div class="timeline">
+<div class="titem"><b>1995</b>Thread, synchronized, wait/notify</div><div class="titem"><b>2004</b>JDK 5: ExecutorService, locks, atomics</div><div class="titem"><b>2004</b>JMM revisado: happens-before</div><div class="titem"><b>2011</b>ForkJoinPool</div><div class="titem"><b>2014</b>CompletableFuture</div><div class="titem"><b>2017+</b>Reactive libs</div><div class="titem"><b>2023</b>Virtual Threads</div><div class="titem"><b>Hoje</b>Structured concurrency</div>
+</div>
+<div class="callout" style="margin-top:28px;font-size:27px">ExecutorService separa tarefa de política de execução. ForkJoin é um Executor especializado em dividir e combinar trabalho CPU-bound.</div>
+<div class="notes"><h4>Corolário técnico</h4><p><b>ExecutorService:</b> interface geral para submeter tarefas e controlar execução via pools. Resolve criação manual de threads, permite reaproveitamento, filas, cancelamento e shutdown.</p><p><b>ForkJoinPool:</b> implementação especializada para tarefas que podem ser quebradas em subtarefas e combinadas depois. Usa work-stealing: threads ociosas roubam trabalho de outras filas.</p><p><b>Diferença prática:</b> use ExecutorService como abstração geral de execução; use ForkJoin quando o problema é decomposição recursiva/CPU-bound, como processamento paralelo de coleções, divide-and-conquer e parallel streams.</p><p><b>Problemas criados:</b> deadlock, pool starvation, blocking dentro de pool errado, tuning de executor e complexidade de CompletableFuture.</p><p class="source">Referência: Java Language Specification cap. 17 para threads, locks e memory model. https://docs.oracle.com/javase/specs/jls/se22/html/jls-17.html</p></div>
+<div class="foot"><span>Java evoluiu de “crie threads” para “controle o modelo de execução”.</span><span></span></div>
+</section>
+<section class="slide">
+<div class="eyebrow">Java em código</div><h2>Virtual threads: melhores para espera bloqueante</h2>
+<div class="cols">
+<div class="diagram">
+<div class="panel"><b>I/O-bound</b><br/><span class="muted">request esperando banco/API</span></div>
+<div class="row" style="justify-content:space-around;margin:18px 0"><div class="panel" style="width:250px;text-align:center">OS threads<br/><span class="red">caras quando ficam paradas</span></div><div class="panel" style="width:250px;text-align:center">Virtual threads<br/><span class="green">baratas quando bloqueiam</span></div></div>
+<div class="panel"><b>CPU-bound</b><br/><span class="muted">cálculo pesado ainda precisa de core real</span></div>
+<div class="caption">Virtual threads reduzem custo da espera, não criam CPU</div>
+</div>
+<div class="stack">
+<pre class="code smallcode">try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+  var f1 = executor.submit(() -&gt; fetchCustomer(id));
+  var f2 = executor.submit(() -&gt; fetchOrders(id));
+  return new View(f1.get(), f2.get());
+}</pre>
+<div class="body"><p><b>Bloqueante legível:</b> código síncrono sem uma OS thread presa por request.</p><p><b>Não indicado para CPU-bound:</b> 10 mil tarefas de cálculo continuam disputando os mesmos cores.</p></div>
+</div>
+</div>
+<div class="notes"><h4>Corolário técnico</h4><p><b>Virtual threads em operações bloqueantes:</b> Porque uma virtual thread pode “desmontar” do carrier thread quando bloqueia em I/O compatível. O carrier thread volta ao pool do runtime para executar outra virtual thread.</p><p><b>Thread tradicional:</b> se uma OS thread bloqueia esperando banco, ela ocupa recurso caro do SO enquanto não faz trabalho útil.</p><p><b>Virtual thread:</b> mantém o estilo thread-per-request, mas com custo muito menor por unidade bloqueada.</p><p><b>CPU-bound:</b> se a tarefa está calculando sem bloquear, virtual thread não ajuda muito. Ela precisa de um carrier thread e de um core como qualquer execução real.</p><p><b>Downstream:</b> virtual threads não aumentam conexões do banco, throughput da API externa ou limite de rate limit. Ainda precisa de backpressure.</p></div>
+<div class="foot"><span>Virtual thread melhora o custo da espera, não remove backpressure.</span><span></span></div>
+</section><section class="slide">
+<div class="eyebrow">Java reativo</div><h2>Spring WebFlux, Reactor e RxJava</h2>
+<div class="cols">
+<div class="body stack"><p><b>Spring MVC clássico:</b> geralmente thread-per-request; bom com virtual threads para I/O bloqueante.</p><p><b>Spring WebFlux/Reactor:</b> modelo não bloqueante baseado em streams (<code>Mono</code>/<code>Flux</code>).</p><p><b>RxJava:</b> biblioteca reativa para compor streams assíncronos com operadores.</p><div class="callout">Reactive em Java é útil quando o pipeline inteiro respeita não bloqueio e backpressure.</div></div>
+<div class="diagram"><div class="stack"><div class="stage">Request</div><div class="arrow"></div><div class="stage">Mono/Flux</div><div class="arrow"></div><div class="stage">Operadores: map/filter/flatMap</div><div class="arrow"></div><div class="stage">I/O não bloqueante</div><div class="arrow"></div><div class="stage">Subscriber</div></div><div class="caption">Fluxo reativo na JVM</div></div>
+</div>
+<div class="notes"><h4>Corolário técnico</h4><p><b>WebFlux:</b> stack web reativa do Spring baseada em Reactor. Em vez de prender uma thread esperando I/O, compõe operações como fluxo assíncrono.</p><p><b>Mono e Flux:</b> <code>Mono</code> representa 0 ou 1 item assíncrono; <code>Flux</code> representa 0 a N itens assíncronos.</p><p><b>Quando faz sentido:</b> alto volume I/O-bound, streams, fan-out não bloqueante e controle de demanda. Faz menos sentido quando dependências são todas bloqueantes ou o time não consegue manter disciplina reativa.</p><p><b>Complexidade:</b> debug temporal, contexto, stack trace, transações e mistura acidental de chamadas bloqueantes dentro do event loop.</p></div>
+<div class="foot"><span>Reactive exige cadeia não bloqueante; misturar bloqueio no event loop destrói o modelo.</span><span></span></div>
+</section>
+<section class="slide">
+<div class="eyebrow">Node.js</div><h2>Node.js nasceu do modelo assíncrono do navegador</h2>
+<div class="one" style="gap:30px;align-items:start">
+<div class="body" style="font-size:23px;line-height:1.25"><p><b>Navegador:</b> excelente em lidar com eventos de UI, timers, rede e callbacks sem travar a interface.</p><p><b>Problema no servidor:</b> muitas conexões ficam paradas esperando I/O.</p><p><b>Ideia do Node:</b> levar JavaScript + event loop para servidor, evitando uma thread por conexão.</p><p><b>Modelo:</b> JS roda na thread principal; I/O usa SO/libuv e algumas tarefas usam worker pool.</p></div>
+<div class="diagram" style="min-height:0;padding:16px"><div class="ring" style="width:190px;height:190px">Event<br/>Loop</div><div class="row" style="justify-content:center;margin-top:14px"><span class="pill">eventos UI</span><span class="pill">timers</span><span class="pill">rede</span></div><div class="arrow" style="width:70%;margin:16px auto"></div><div class="center"><span class="pill">Node: HTTP, sockets, arquivos, streams</span></div><div class="caption">A intuição do navegador influenciou o servidor orientado a eventos</div></div>
+</div>
+<div class="notes"><h4>Corolário técnico</h4><p><b>Influência do navegador:</b> JavaScript no browser já era orientado a eventos: clique, timer, resposta de rede, renderização. Isso criou um modelo mental bom para I/O: registrar trabalho futuro e não bloquear a thread principal.</p><p><b>Motivação do Node.js:</b> Para construir servidores de alta concorrência I/O-bound com baixo overhead, evitando o modelo thread-per-connection para milhares de conexões ociosas.</p><p><b>Problema resolvido:</b> alta concorrência de sockets e I/O com poucas threads.</p><p><b>Problemas criados:</b> CPU-bound bloqueia o loop, callback hell histórico, erros assíncronos, backpressure em streams, starvation por microtasks e necessidade de worker_threads para CPU.</p><p class="source">Referência: Node.js docs explicam event loop, timers e nextTick. https://nodejs.org/learn/asynchronous-work/event-loop-timers-and-nexttick</p></div>
+<div class="foot"><span>Node troca threads por disciplina de não bloquear o loop.</span><span></span></div>
+</section>
+<section class="slide node-async">
+<div class="eyebrow">Node.js em código</div><h2>Async é concorrência de espera, não paralelismo de CPU</h2>
+<div class="cols" style="gap:28px">
+<pre class="code smallcode" style="max-height:315px">app.get('/report', async (req, res) =&gt; {
+  const [user, orders] = await Promise.all([
+    db.user(req.query.id),
+    db.orders(req.query.id)
+  ]);
+
+  res.json({ user, orders });
+});
+
+// CPU pesado aqui travaria o event loop.</pre>
+<div class="body stack" style="gap:10px;font-size:22px;line-height:1.22">
+<p><b>Async:</b> várias operações ficam em progresso, normalmente esperando I/O.</p>
+<p><b>Event loop:</b> volta a executar callbacks quando o I/O termina.</p>
+<p><b>Paralelismo de CPU:</b> exige outro core executando trabalho ao mesmo tempo.</p>
+</div>
+</div>
+<div class="diagram" style="margin-top:14px;min-height:158px;padding:14px;gap:8px">
+<div class="row" style="justify-content:space-between;align-items:stretch;gap:12px">
+<div class="panel" style="width:29%;text-align:center;padding:14px;line-height:1.22"><b>JS thread</b><br/>agenda DB user<br/>agenda DB orders<br/><span class="accent">continua livre</span></div>
+<div class="arrow" style="width:44px;align-self:center"></div>
+<div class="panel" style="width:29%;text-align:center;padding:14px;line-height:1.22"><b>I/O externo</b><br/>banco / rede<br/><span class="blue">trabalha enquanto JS espera</span></div>
+<div class="arrow" style="width:44px;align-self:center"></div>
+<div class="panel" style="width:29%;text-align:center;padding:14px;line-height:1.22"><b>Callback</b><br/>resultado volta ao event loop</div>
+</div>
+<div class="caption" style="margin-top:6px;padding-top:8px">Async sobrepõe esperas; não executa JavaScript CPU-bound em paralelo na mesma thread</div>
+</div>
+<div class="notes"><h4>Corolário técnico</h4><p><b>Async:</b> modelo de concorrência. A aplicação inicia operações que progridem fora da pilha atual — por kernel, banco, rede, libuv ou thread pool interno — e retoma quando o resultado chega.</p><p><b>Promise.all:</b> permite que duas operações de I/O fiquem pendentes ao mesmo tempo. Isso reduz tempo total de espera, mas não cria dois cores executando JavaScript CPU-bound.</p><p><b>Bloqueio do event loop:</b> compressão pesada, criptografia customizada ou processamento de imagem síncrono impedem outros callbacks de rodar.</p><p><b>Offload:</b> CPU-bound deve ser tirado da thread principal para preservar a responsividade do event loop.</p><p class="source">Referência: libuv fornece I/O assíncrono cross-platform usado por runtimes como Node. https://libuv.org/</p></div>
+<div class="foot"><span>Conexão: Node evita bloquear o loop; Go oferece outra resposta, com goroutines e channels.</span><span></span></div>
+</section>
+<section class="slide">
+<div class="eyebrow">Go</div><h2>Compartilhe memória comunicando</h2>
+<div class="cols">
+<div class="body"><p><b>Contexto:</b> Google queria produtividade em sistemas grandes, multicore e networked.</p><p><b>Ideia:</b> goroutines baratas + channels + runtime scheduler.</p><p><b>Frase mental:</b> “não comunique compartilhando memória; compartilhe memória comunicando”.</p></div>
+<div class="diagram">
+<div class="row" style="justify-content:space-around"><div class="panel" style="width:220px;text-align:center"><b>Goroutine A</b><br/><span class="muted">dona do estado</span><div class="panel" style="margin-top:12px">map/cache</div></div><div class="panel" style="width:220px;text-align:center"><b>Goroutine B</b><br/><span class="muted">não toca direto</span><div class="panel" style="margin-top:12px">pedido</div></div></div>
+<div class="arrow" style="width:72%;margin:24px auto"></div>
+<div class="center"><span class="pill">channel: mensagem com intenção</span></div>
+<div class="arrow" style="width:72%;margin:24px auto"></div>
+<div class="center"><span class="pill">resposta / ownership transfer</span></div>
+<div class="caption">Memória é protegida por ownership; comunicação vira o caminho de acesso</div>
+</div>
+</div>
+<div class="notes"><h4>Corolário técnico</h4><p><b>Sentido da frase:</b> em vez de duas goroutines acessarem o mesmo mapa com locks, uma goroutine pode ser dona do mapa. As outras enviam mensagens por channel pedindo leitura/escrita.</p><p><b>Limite da frase:</b> Nem sempre. Go também permite memória compartilhada com mutex/atomic. A frase é uma orientação de design: prefira ownership claro e comunicação explícita quando isso simplificar o raciocínio.</p><p><b>Problema resolvido:</b> servidores concorrentes com menos cerimônia que pthread/Java clássico.</p><p><b>Problemas criados:</b> goroutine leak, deadlock por channel, race em memória compartilhada, misuse de channel como abstração universal e backpressure negligenciado.</p><p class="source">Referência: Effective Go, seção de concorrência. https://go.dev/doc/effective_go#concurrency</p></div>
+<div class="foot"><span>Go torna concorrência barata de criar, não barata de raciocinar.</span><span></span></div>
+</section>
+<section class="slide">
+<div class="eyebrow">Go em código</div><h2>Channels tornam coordenação explícita</h2>
+<div class="cols">
+<pre class="code smallcode">func worker(jobs &lt;-chan Job, results chan&lt;- Result) {
+  for job := range jobs {
+    results &lt;- process(job)
+  }
+}
+
+jobs := make(chan Job, 100)    // buffer limitado
+results := make(chan Result)
+
+for i := 0; i &lt; 8; i++ {
+  go worker(jobs, results)
+}</pre>
+<div class="body stack"><p>Worker pool limita paralelismo.</p><p>Buffer limitado cria backpressure.</p><p>Channel expressa direção do fluxo.</p><p><b>Atenção:</b> goroutine parada esperando channel ainda consome recurso e pode vazar.</p></div>
+</div>
+<div class="notes"><h4>Corolário técnico</h4><p><b>Worker pool em Go:</b> jobs entram, workers processam, results saem. O número de workers limita o paralelismo real; o tamanho do buffer controla acúmulo e pressão.</p><p><b>Riscos:</b> fechar channel no lugar errado, deadlock, goroutine esperando para sempre e ausência de cancelamento. Soluções comuns incluem <code>context</code>, <code>errgroup</code>, worker pools, bounded channels e race detector.</p></div>
+<div class="foot"><span>Channel é contrato; não é fila mágica infinita.</span><span></span></div>
+</section>
+<section class="slide">
+<div class="eyebrow">Evolução histórica</div><h2>Uma linha do tempo da concorrência</h2>
+<div class="timeline">
+<div class="titem"><b>1960s</b>Timesharing: múltiplos usuários</div><div class="titem"><b>1978</b>CSP: processos comunicantes</div><div class="titem"><b>1980s</b>Threads e locks populares</div><div class="titem"><b>1994</b>GoF Observer</div><div class="titem"><b>1995</b>Java threads embutidas</div><div class="titem"><b>2000s</b>Multicore comum</div><div class="titem"><b>2009</b>Node e Go</div><div class="titem"><b>2010s+</b>Reactive, async/await, virtual threads</div>
+</div>
+<div class="notes"><h4>Corolário técnico</h4><p><b>Linha do tempo:</b> timesharing compartilhou máquinas caras; threads reduziram custo dentro do processo; multicore tornou paralelismo real obrigatório; event loop atacou escala de I/O; Go simplificou concorrência por goroutines/channels; Reactive formalizou fluxos com pressão; virtual threads reduziram o custo de thread bloqueada.</p><p><b>Evolução:</b> um modelo não elimina os anteriores. Cada etapa adiciona uma opção adequada a um gargalo diferente.</p></div>
+<div class="foot"><span>A história é uma sequência de gargalos migrando.</span><span></span></div>
+</section>
+<section class="slide">
+<div class="eyebrow">Comparação</div><h2>O pacto de cada linguagem</h2>
+<table class="matrix">
+<tr><th>Linguagem</th><th>Modelo principal</th><th>Resolve bem</th><th>Custo mental</th></tr>
+<tr><td>C</td><td>OS threads, mutex, atomics</td><td>Controle fino, baixo nível, runtime mínimo</td><td>Memória, data race, deadlock, portabilidade</td></tr>
+<tr><td>Java</td><td>Threads, executors, JMM, virtual threads</td><td>Backend empresarial, pools, I/O legível, paralelismo estruturado</td><td>Tuning, pools, blocking, happens-before</td></tr>
+<tr><td>Node.js</td><td>Event loop, promises, worker pool</td><td>I/O massivo com baixa cerimônia</td><td>Não bloquear loop, backpressure, CPU offload</td></tr>
+<tr><td>Go</td><td>Goroutines, channels, runtime scheduler</td><td>Serviços de rede, pipelines, worker pools</td><td>Leaks, channels, cancellation, race compartilhada</td></tr>
+</table>
+<div class="notes"><h4>Corolário técnico</h4><p><b>Matriz de comparação:</b> C é explícito e perigoso; Java é governável e maduro; Node é excelente para I/O, mas exige disciplina contra CPU no loop; Go torna concorrência leve e natural, mas não remove desenho de fluxo.</p><p><b>Critérios de escolha:</b> latência, throughput, equipe, observabilidade, ecossistema, deployment e tipo de workload.</p></div>
+<div class="foot"><span>Modelo de execução é uma decisão arquitetural.</span><span></span></div>
+</section>
+<section class="slide">
+<div class="eyebrow">Escolha de padrão</div><h2>Checklist de decisão</h2>
+<div class="cols">
+<div class="panel"><h3>Perguntas técnicas</h3><ul><li>É CPU-bound ou I/O-bound?</li><li>Qual estado é compartilhado?</li><li>Qual limite do downstream?</li><li>Ordem importa?</li><li>Duplicidade é aceitável?</li><li>Quem cancela o trabalho?</li></ul></div>
+<div class="panel"><h3>Escolhas prováveis</h3><ul><li>CPU-bound → paralelismo limitado</li><li>I/O-bound → async/virtual/goroutine</li><li>Estado quente → sharding/mensagem</li><li>Fluxo variável → backpressure</li><li>Reação simples → Observer</li><li>Fluxo complexo → Reactive/streams</li></ul></div>
+</div>
+<div class="notes"><h4>Corolário técnico</h4><p><b>Decisão arquitetural:</b> concorrência começa pelo gargalo e pelas garantias exigidas, não pela ferramenta mais popular.</p><p><b>Composição realista:</b> o mesmo sistema pode usar virtual threads na borda HTTP, fila para eventos assíncronos, worker pool para CPU, stream reativo em integração de alto volume e locks pequenos em cache local.</p></div>
+<div class="foot"><span>Critério vence preferência de linguagem.</span><span></span></div>
+</section>
+<section class="slide">
+<div class="eyebrow">Debug</div><h2>Concorrência falha no tempo</h2>
+<div class="cols-3">
+<div class="panel"><h3>Detectar</h3><ul class="small"><li>Race detector</li><li>Thread dumps</li><li>Flame graphs</li><li>Event loop lag</li></ul></div>
+<div class="panel"><h3>Explicar</h3><ul class="small"><li>Correlation id</li><li>Trace por evento</li><li>Métrica por fila</li><li>Tempo em lock</li></ul></div>
+<div class="panel"><h3>Conter</h3><ul class="small"><li>Timeout</li><li>Circuit breaker</li><li>Bulkhead</li><li>Buffer limitado</li></ul></div>
+</div>
+<div class="callout" style="margin-top:34px">Você não observa concorrência olhando só logs lineares.</div>
+<div class="notes"><h4>Corolário técnico</h4><p><b>Bugs temporais:</b> falhas concorrentes dependem de interleaving, carga, latência e ordem. Logs lineares sem correlação raramente explicam a causa.</p><p><b>Ferramentas:</b> Java usa thread dump e JFR; Go usa race detector, pprof e trace; Node usa event loop delay, async hooks e métricas de workers; C usa ThreadSanitizer, perf, helgrind/drd.</p><p><b>Observabilidade necessária:</b> filas, locks, pools, eventos e canais precisam de métricas explícitas para tamanho, latência, erro, retry, saturação e cancelamento.</p></div>
+<div class="foot"><span>Sem observabilidade, concorrência vira superstição.</span><span></span></div>
+</section>
+<section class="slide">
+<div class="eyebrow">Síntese</div><h2>O que levar para casa</h2>
+<div class="stack">
+<div class="callout">1. Hardware paraleliza, mas memória e coerência cobram a conta.</div>
+<div class="callout">2. O SO agenda trabalho; o runtime escolhe como expor isso para você.</div>
+<div class="callout">3. Concorrência é estrutura; paralelismo é execução simultânea.</div>
+<div class="callout">4. Observer desacopla; Reactive compõe fluxo; backpressure evita colapso.</div>
+<div class="callout">5. C, Java, Node e Go resolvem gargalos diferentes com custos diferentes.</div>
+</div>
+<div class="notes"><h4>Corolário técnico</h4><p><b>Síntese:</b> maturidade técnica é enxergar a camada abaixo da abstração: um <code>await</code> pode virar fila; uma goroutine pode vazar; um lock pode virar gargalo; um evento pode duplicar efeito; uma thread virtual pode saturar banco.</p></div>
+<div class="foot"><span>Escolha consciente: modelo, limite, garantia e observabilidade.</span><span></span></div>
+</section>
+<section class="slide">
+<div class="eyebrow">Referências</div><h2>Fontes e leituras recomendadas</h2>
+<div class="ref body" style="font-size:18px;line-height:1.35">
+<p>Intel® 64 and IA-32 Architectures Software Developer Manuals — <a href="https://www.intel.com/content/www/us/en/developer/articles/technical/intel-sdm.html">intel.com</a></p>
+<p>Linux Kernel: CFS Scheduler — <a href="https://docs.kernel.org/scheduler/sched-design-CFS.html">docs.kernel.org</a></p>
+<p>Linux Kernel: Locking documentation — <a href="https://www.kernel.org/doc/html/latest/locking/index.html">kernel.org</a></p>
+<p>Java Language Specification, Chapter 17: Threads and Locks — <a href="https://docs.oracle.com/javase/specs/jls/se22/html/jls-17.html">docs.oracle.com</a></p>
+<p>Node.js Learn: Event Loop, Timers and nextTick — <a href="https://nodejs.org/learn/asynchronous-work/event-loop-timers-and-nexttick">nodejs.org</a></p>
+<p>libuv: Cross-platform asynchronous I/O — <a href="https://libuv.org/">libuv.org</a></p>
+<p>Effective Go: Concurrency — <a href="https://go.dev/doc/effective_go#concurrency">go.dev</a></p>
+<p>Reactive Manifesto — <a href="https://www.reactivemanifesto.org/">reactivemanifesto.org</a> • Reactive Streams — <a href="https://reactive-streams.org/">reactive-streams.org</a></p>
+<p>Leituras clássicas: GoF Design Patterns; Hoare, Communicating Sequential Processes; Doug Lea, Concurrent Programming in Java; Brian Goetz, Java Concurrency in Practice.</p>
+</div>
+<div class="notes"><h4>Corolário técnico</h4><p><b>Leitura por camada:</b> Intel cobre arquitetura e instruções; kernel cobre scheduler e locking; Java especifica memory model; Node/libuv explicam event loop; Effective Go cobre goroutines/channels; Reactive Streams formaliza backpressure.</p></div>
+<div class="foot"><span>Fim</span><span></span></div>
+</section>
+<div class="progress" id="progress"></div>
+<div class="nav" id="nav"></div>
+<div class="help">← → Espaço • <span class="kbd">N</span> notas • <span class="kbd">F</span> tela cheia • imprimir = handout</div>
+</div>
+<script>
+(function(){
+  const deck=document.getElementById('deck');
+  const slides=[...document.querySelectorAll('.slide')];
+  const nav=document.getElementById('nav');
+  const progress=document.getElementById('progress');
+  let idx=0;
+  function show(i){idx=Math.max(0,Math.min(slides.length-1,i));slides.forEach((s,j)=>s.classList.toggle('active',j===idx));nav.textContent=(idx+1)+' / '+slides.length;progress.style.width=((idx+1)/slides.length*100)+'%';location.hash='slide-'+(idx+1);} 
+  function fromHash(){const m=location.hash.match(/slide-(\d+)/);if(m) idx=parseInt(m[1],10)-1;show(idx);} fromHash();
+  document.addEventListener('keydown',e=>{if(['ArrowRight','PageDown',' '].includes(e.key)){e.preventDefault();show(idx+1)}else if(['ArrowLeft','PageUp','Backspace'].includes(e.key)){e.preventDefault();show(idx-1)}else if(e.key.toLowerCase()==='n'){document.body.classList.toggle('show-notes')}else if(e.key.toLowerCase()==='f'){if(!document.fullscreenElement)document.documentElement.requestFullscreen();else document.exitFullscreen();}});
+  window.addEventListener('hashchange',fromHash);
+})();
+</script>
+</body>
+</html>
